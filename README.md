@@ -25,6 +25,7 @@ It follows the design of the [JavaScript SDK](https://github.com/edgegap/sdk-js-
 - [Server Browser](#server-browser)
 - [Events](#events)
 - [Coming from the JavaScript or Unity SDK](#coming-from-the-javascript-or-unity-sdk)
+- [Updating](#updating)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -321,6 +322,18 @@ Behaviour differences:
 - Server Browser state is replaced on every change, like the JavaScript SDK, instead of modified in place.
 - Deprecated client-side tickets (`/tickets`, `/group-tickets`) aren't included. Use groups.
 
+## Updating
+
+The SDK follows [semantic versioning](https://semver.org): minor and patch releases are backward compatible, and breaking changes only ship in a new major version. `EdgegapSdk.VERSION` holds the installed version, and release notes are in the [changelog](CHANGELOG.md).
+
+When the first agent initializes, the SDK reads the version on this repository's `main` branch and logs a warning if a newer one is out. The check:
+
+- runs only when the game runs from the Godot editor, never in exported games, so players never contact GitHub
+- runs once per run, sends nothing but a plain GET for one public file, and stays silent when GitHub can't be reached
+- can be turned off with `EdgegapSdk.check_for_updates = false` before initializing an agent
+
+To update, replace `addons/edgegap_sdk` with the folder from the [latest release](https://github.com/edgegap/sdk-godot-sessions-matchmaker-server-browser/releases).
+
 ## Contributing
 
 Bug reports and pull requests are welcome on [GitHub](https://github.com/edgegap/sdk-godot-sessions-matchmaker-server-browser/issues). Planned work is in the [roadmap](ROADMAP.md).
@@ -341,6 +354,13 @@ Guidelines:
 - Keep request and response payloads identical to the API's JSON.
 - Prefix every `class_name` with `Edgegap`.
 - Add a test for every behaviour change.
+
+### Releasing
+
+Maintainers release from `main`. Change `VERSION` in [`addons/edgegap_sdk/edgegap_sdk.gd`](addons/edgegap_sdk/edgegap_sdk.gd) only in the release commit, together with the changelog: every developer running the SDK from the editor compares their version with the one on `main`, so a bump that isn't released yet would point them at a release that doesn't exist.
+
+1. Bump `VERSION` and add the release notes to `CHANGELOG.md` in one commit on `main`.
+2. Tag it `v<VERSION>` and publish a GitHub release with a zip of `addons/edgegap_sdk`.
 
 ## License
 

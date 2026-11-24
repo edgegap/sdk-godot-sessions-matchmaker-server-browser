@@ -97,6 +97,7 @@ func initialize(on_monitor_update := Callable(), on_instance_update := Callable(
 	if clamped:
 		request_timeout_seconds = heartbeat_interval_seconds
 	api = EdgegapServerBrowserApi.new(self, auth_token, base_url, request_timeout_seconds)
+	EdgegapSdk.check_for_updates_once(self)
 
 	EdgegapLogger.subscribe_logger(monitor, SERVICE, "Monitor")
 	if on_monitor_update.is_valid():

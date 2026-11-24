@@ -63,8 +63,9 @@ func _init(host: Node, request_timeout_seconds := 0.0) -> void:
 
 ## Sends a request and returns its [EdgegapHttp.Response], retrying failures that can succeed later.
 ## Pass [param cancel] to stop retries and drop the request; the response then has
-## [code]cancelled[/code] set.
-func request(method: HTTPClient.Method, url: String, auth_token: String, body := "", retry: Retry = null, cancel: EdgegapCancelToken = null) -> Response:
+## [code]cancelled[/code] set. [param headers] replaces the default [code]Authorization[/code] and
+## [code]Content-Type[/code] headers when not empty.
+func request(method: HTTPClient.Method, url: String, auth_token: String, body := "", retry: Retry = null, cancel: EdgegapCancelToken = null, headers := PackedStringArray()) -> Response:
 	if retry == null:
 		retry = Retry.new()
 	var scope := EdgegapCancelToken.any([_lifetime, cancel])
@@ -73,7 +74,7 @@ func request(method: HTTPClient.Method, url: String, auth_token: String, body :=
 		if delay >= 0.0 and not await EdgegapTimers.wait(_host, delay, scope):
 			return _cancelled_response()
 
-		var response := await _send(method, url, auth_token, body, scope)
+		var response := await _send(method, url, auth_token, body, scope, headers)
 		if response.cancelled or response.ok:
 			return response
 		if retry.remaining_attempts <= 0 or not is_retryable(response.status):
@@ -124,7 +125,7 @@ static func _parse_http_date(value: String) -> float:
 	})
 
 
-func _send(method: HTTPClient.Method, url: String, auth_token: String, body: String, scope: EdgegapCancelToken) -> Response:
+func _send(method: HTTPClient.Method, url: String, auth_token: String, body: String, scope: EdgegapCancelToken, custom_headers: PackedStringArray) -> Response:
 	if scope.is_cancelled() or not is_instance_valid(_host) or not _host.is_inside_tree():
 		return _cancelled_response()
 
@@ -141,7 +142,7 @@ func _send(method: HTTPClient.Method, url: String, auth_token: String, body: Str
 	var on_cancel := latch.resolve.bind(null)
 	scope.cancelled.connect(on_cancel)
 
-	var headers := PackedStringArray(["Authorization: %s" % auth_token, "Content-Type: application/json"])
+	var headers := custom_headers if not custom_headers.is_empty() else PackedStringArray(["Authorization: %s" % auth_token, "Content-Type: application/json"])
 	var started := http.request(url, headers, method, body)
 	if started != OK:
 		latch.resolve([HTTPRequest.RESULT_CANT_CONNECT, 0, PackedStringArray(), PackedByteArray()])

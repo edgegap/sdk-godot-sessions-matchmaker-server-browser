@@ -87,6 +87,7 @@ func initialize(on_monitor_update := Callable(), on_group_update := Callable()) 
 		return false
 
 	api = EdgegapMatchmakingApi.new(self, auth_token, base_url, request_timeout_seconds)
+	EdgegapSdk.check_for_updates_once(self)
 	EdgegapLogger.subscribe_logger(monitor, SERVICE, "Monitor")
 	if on_monitor_update.is_valid():
 		monitor.subscribe(on_monitor_update)

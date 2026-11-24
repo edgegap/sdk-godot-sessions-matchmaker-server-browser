@@ -17,6 +17,8 @@ func _run() -> void:
 		if arg.begins_with("--suite="):
 			only = arg.trim_prefix("--suite=")
 	EdgegapLogger.enabled = "--verbose" in args
+	# tests never contact GitHub; test_sdk_version.gd points the check at the mock server
+	EdgegapSdk.check_for_updates = false
 
 	var failures: Array = []
 	var broken := _check_scripts("res://addons/edgegap_sdk") + _check_scripts("res://examples")
