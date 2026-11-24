@@ -37,7 +37,7 @@ It follows the design of the [JavaScript SDK](https://github.com/edgegap/sdk-js-
 
 ## Installation
 
-Copy `addons/edgegap_sdk` into your project's `addons/` folder. There is nothing to enable: every class is registered with a global `class_name` prefixed with `Edgegap`.
+Copy `addons/edgegap_sdk` into your project's `addons/` folder. There is nothing to enable: every class is registered with a global `class_name` prefixed with `Edgegap`. The addon is also listed under **Project Settings > Plugins**, where enabling it is optional.
 
 Examples come with the addon in `addons/edgegap_sdk/examples`. They declare no `class_name`, so they add no global classes: attach them to nodes in your scenes, copy them into your project, or delete the folder.
 
@@ -365,7 +365,7 @@ Guidelines:
 
 Maintainers release from `main`. Change `VERSION` in [`addons/edgegap_sdk/edgegap_sdk.gd`](addons/edgegap_sdk/edgegap_sdk.gd) only in the release commit, together with the changelog: every developer running the SDK from the editor compares their version with the one on `main`, so a bump that isn't released yet would point them at a release that doesn't exist.
 
-1. Bump `VERSION` and add the release notes to `CHANGELOG.md` in one commit on `main`.
+1. Bump `VERSION`, the `version` in `addons/edgegap_sdk/plugin.cfg`, and add the release notes to `CHANGELOG.md` in one commit on `main`. A test checks that both versions match.
 2. Tag it `v<VERSION>` and publish a GitHub release with a zip of `addons/edgegap_sdk`.
 
 ## License

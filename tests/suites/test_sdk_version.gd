@@ -68,3 +68,11 @@ func test_checks_once_per_run_and_can_be_disabled() -> void:
 	check(await wait_until(func() -> bool: return mock.count("GET", "main/.*") >= 1), "agents trigger the check (tests run on an editor build)")
 	await wait_seconds(0.1)
 	check_eq(mock.count("GET", "main/.*"), 1, "only once per run")
+
+
+func test_plugin_cfg_matches_version() -> void:
+	var config := ConfigFile.new()
+	check_eq(config.load("res://addons/edgegap_sdk/plugin.cfg"), OK, "plugin.cfg loads")
+	check_eq(config.get_value("plugin", "version", ""), EdgegapSdk.VERSION, "plugin.cfg version matches EdgegapSdk.VERSION")
+	check_eq(config.get_value("plugin", "author", ""), "Edgegap Technologies", "author")
+	check(ResourceLoader.exists("res://addons/edgegap_sdk/%s" % config.get_value("plugin", "script", "")), "plugin script exists")
