@@ -4,7 +4,6 @@
 # Keep only the addon in archives downloaded from GitHub and the Godot Asset Library
 /.github export-ignore
 /tests export-ignore
-/examples export-ignore
 /project.godot export-ignore
 /.gitattributes export-ignore
 /.gitignore export-ignore

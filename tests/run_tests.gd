@@ -21,7 +21,7 @@ func _run() -> void:
 	EdgegapSdk.check_for_updates = false
 
 	var failures: Array = []
-	var broken := _check_scripts("res://addons/edgegap_sdk") + _check_scripts("res://examples")
+	var broken := _check_scripts("res://addons/edgegap_sdk")
 	for path: String in broken:
 		failures.append("%s doesn't compile" % path)
 

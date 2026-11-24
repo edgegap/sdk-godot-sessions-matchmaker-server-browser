@@ -39,6 +39,8 @@ It follows the design of the [JavaScript SDK](https://github.com/edgegap/sdk-js-
 
 Copy `addons/edgegap_sdk` into your project's `addons/` folder. There is nothing to enable: every class is registered with a global `class_name` prefixed with `Edgegap`.
 
+Examples come with the addon in `addons/edgegap_sdk/examples`. They declare no `class_name`, so they add no global classes: attach them to nodes in your scenes, copy them into your project, or delete the folder.
+
 The [Edgegap build tool plugin](https://github.com/edgegap/buildtool-godot-plugin) installs into `addons/edgegap`. The SDK uses its own folder, so both can be installed side by side.
 
 If your server export uses an explicit resource allowlist, add `res://addons/edgegap_sdk/*`.
@@ -64,7 +66,7 @@ if result.ok:
     multiplayer.multiplayer_peer = peer
 ```
 
-`profile` and `attributes` must match a profile in your Matchmaker configuration. `gameport` is the port name from your app version. Complete scripts are in [examples/](examples).
+`profile` and `attributes` must match a profile in your Matchmaker configuration. `gameport` is the port name from your app version. Complete scripts are in [addons/edgegap_sdk/examples](addons/edgegap_sdk/examples), installed with the SDK.
 
 ## Matchmaking
 
@@ -350,7 +352,7 @@ godot --headless --path . -s res://tests/run_tests.gd
 godot --headless --path . -s res://tests/run_tests.gd -- --suite=server_browser --verbose
 ```
 
-The runner also fails when any script in `addons/` or `examples/` doesn't compile. CI runs it on Godot 4.3 and 4.7.2.
+The runner also fails when any script in `addons/edgegap_sdk`, examples included, doesn't compile. CI runs it on Godot 4.3 and 4.7.2.
 
 Guidelines:
 
