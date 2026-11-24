@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-11-24)
 
 First release.
 
@@ -10,4 +10,5 @@ First release.
 - Examples in `addons/edgegap_sdk/examples`, installed with the SDK: finding a match, picking a hub (region picker), playing with friends, resuming after a restart, custom ticket attributes, connecting over ENet, netfox or WebSockets, game servers with match variables or the Server Agent (optional backfill), and Server Browser client, filter and sort, and server.
 - `EdgegapDeploymentEnvironment` with `self_stop()`, and `EdgegapConnection` for ENet, TCP and WebSocket addresses.
 - HTTP retries with jittered backoff on network errors, `429` and `5xx`, honouring `Retry-After`.
+- `plugin.cfg`, listing the SDK under Project Settings > Plugins.
 - `EdgegapSdk.VERSION`, and a warning when a newer version is on GitHub, checked once per editor run (`EdgegapSdk.check_for_updates`).
