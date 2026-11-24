@@ -24,7 +24,7 @@ func find_match() -> void:
 	var attributes := {}
 	var beacons := await agent.beacons()
 	if beacons.ok:
-		# Real UDP/TCP pings on native exports; empty on Web, so leave out a `beacons` rule there.
+		# ICMP pings (UDP and TCP as alternatives) on native exports; empty on Web, so leave out a `beacons` rule there.
 		var latencies := await agent.measure_beacons_round_trip_time(beacons.value.beacons)
 		if not latencies.is_empty():
 			attributes["beacons"] = latencies

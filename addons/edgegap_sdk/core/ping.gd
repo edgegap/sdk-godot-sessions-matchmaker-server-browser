@@ -1,28 +1,36 @@
 class_name EdgegapPing
 extends RefCounted
-## Measures round-trip time to Edgegap ping beacons: UDP echo, with TCP connect time as fallback.
-##
-## Browsers can only ping beacons from the JavaScript SDK's stub, which reports 0 for every beacon.
-## Native Godot exports open real sockets, so this measures each beacon like the Unity and Unreal
+## Measures round-trip time to Edgegap ping beacons over ICMP, UDP or TCP, like the Unity and Unreal
 ## SDKs do. It runs on a background thread and never blocks the game loop.
 ##
+## ICMP is the default: it's the most reliable on mobile networks. Godot has no ICMP socket, so
+## ICMP runs the system [code]ping[/code] command, on Windows, macOS, Linux and Android. Beacons that
+## don't answer are measured with the next protocol in [member protocols]: by default UDP echo to
+## the beacon's [code]udp_port[/code], then TCP connect time to its [code]tcp_port[/code]. iOS, where
+## Godot can't run commands, starts with UDP.
+##
 ## Beacons that never answer are left out of the result instead of reported as 0, which the
-## Matchmaker would read as a perfect ping. On Web exports, which can't open UDP or TCP sockets,
-## the result is empty and one warning is logged.
+## Matchmaker would read as a perfect ping. On Web exports, which can't ping, the result is empty
+## and one warning is logged.
 ##
 ## Extend this class and override [method measure] to measure latency another way.
 
+enum Protocol { ICMP, UDP, TCP }
+
 ## Seconds to wait for each sample.
 var timeout_seconds := 1.0
-## Try TCP connect time for beacons that never answered over UDP.
-var tcp_fallback := true
+## Protocols to try, in order. A beacon is measured with the first one it answers.
+var protocols: Array[Protocol] = [Protocol.ICMP, Protocol.UDP, Protocol.TCP]
 
 static var _warned_web := false
+static var _warned_icmp := false
+static var _icmp_reply := RegEx.create_from_string("[=<]\\s*([0-9]+(?:[.,][0-9]+)?)\\s*ms")
 
 
-func _init(sample_timeout_seconds := 1.0, use_tcp_fallback := true) -> void:
+## [param protocols_in_order] defaults to ICMP, then UDP, then TCP.
+func _init(sample_timeout_seconds := 1.0, protocols_in_order: Array[Protocol] = [Protocol.ICMP, Protocol.UDP, Protocol.TCP]) -> void:
 	timeout_seconds = sample_timeout_seconds
-	tcp_fallback = use_tcp_fallback
+	protocols = protocols_in_order
 
 
 ## Returns the round-trip time per beacon city in milliseconds, rounded to 0.1, keeping the
@@ -35,7 +43,7 @@ func measure(host: Node, beacons: Array, requests := 3) -> Dictionary:
 	if OS.has_feature("web"):
 		if not _warned_web:
 			_warned_web = true
-			EdgegapLogger.warn("Ping | Web exports can't open UDP or TCP sockets, so beacons can't be pinged. Leaving latencies out.")
+			EdgegapLogger.warn("Ping | Web exports can't send ICMP, UDP or TCP pings, so beacons can't be pinged. Leaving latencies out.")
 		return {}
 
 	var targets := []
@@ -74,20 +82,96 @@ func measure(host: Node, beacons: Array, requests := 3) -> Dictionary:
 	return latencies
 
 
-## Measures every target in parallel, [param samples] times. Returns the average round-trip time
-## of each target in ms, or -1 when it never answered. Blocks the calling thread.
+## Measures every target in parallel, [param samples] times, with the first protocol of
+## [member protocols] it answers. Returns the average round-trip time of each target in ms, or -1
+## when it never answered. Blocks the calling thread.
 func _measure_blocking(targets: Array, samples: int) -> Array:
-	var averages := _sample_udp(targets, samples)
-	if tcp_fallback:
-		var retry := []
-		for i in targets.size():
-			if averages[i] < 0.0:
-				retry.append(i)
-		if not retry.is_empty():
-			var tcp := _sample_tcp(retry.map(func(i: int) -> Dictionary: return targets[i]), samples)
-			for j in retry.size():
-				averages[retry[j]] = tcp[j]
+	var averages := []
+	averages.resize(targets.size())
+	averages.fill(-1.0)
+	var pending := range(targets.size())
+	for protocol in protocols:
+		if pending.is_empty():
+			break
+		if protocol == Protocol.ICMP and not icmp_supported():
+			if not _warned_icmp:
+				_warned_icmp = true
+				EdgegapLogger.info("Ping | ICMP needs the system ping command, which %s can't run. Using the next protocol." % OS.get_name())
+			continue
+		var subset := pending.map(func(i: int) -> Dictionary: return targets[i])
+		var measured: Array
+		match protocol:
+			Protocol.ICMP:
+				measured = _sample_icmp(subset, samples)
+			Protocol.UDP:
+				measured = _sample_udp(subset, samples)
+			Protocol.TCP:
+				measured = _sample_tcp(subset, samples)
+		var still_pending := []
+		for j in pending.size():
+			if measured[j] >= 0.0:
+				averages[pending[j]] = measured[j]
+			else:
+				still_pending.append(pending[j])
+		pending = still_pending
 	return averages
+
+
+## Whether this platform can send ICMP pings, by running the system [code]ping[/code] command.
+static func icmp_supported() -> bool:
+	return OS.get_name() in ["Windows", "macOS", "Linux", "FreeBSD", "NetBSD", "OpenBSD", "BSD", "Android"]
+
+
+## Arguments of the system ping command sending one echo request to [param ip].
+static func icmp_command(ip: String, timeout_seconds: float) -> Array:
+	var timeout_ms := maxi(int(ceil(timeout_seconds * 1000.0)), 1)
+	match OS.get_name():
+		"Windows":
+			return ["ping", ["-n", "1", "-w", str(timeout_ms), ip]]
+		"macOS":
+			return ["/sbin/ping", ["-c", "1", "-W", str(timeout_ms), ip]]
+		"Android":
+			return ["/system/bin/ping", ["-c", "1", "-W", str(maxi(int(ceil(timeout_seconds)), 1)), ip]]
+		_:
+			return ["ping", ["-c", "1", "-W", str(maxi(int(ceil(timeout_seconds)), 1)), ip]]
+
+
+## Reads the round-trip time in ms from the output of the system ping command, or -1 when the
+## beacon didn't reply. Handles Windows (localized, [code]time<1ms[/code]), macOS, Linux and Android.
+static func parse_icmp_reply(output: String) -> float:
+	for line in output.split("\n"):
+		if not "ttl" in line.to_lower():
+			continue
+		var found := _icmp_reply.search(line)
+		if found != null:
+			return maxf(found.get_string(1).replace(",", ".").to_float(), 0.1) if found.get_string(0).begins_with("=") else 1.0
+	return -1.0
+
+
+func _sample_icmp(targets: Array, samples: int) -> Array:
+	var threads := []
+	for target: Dictionary in targets:
+		var thread := Thread.new()
+		thread.start(_ping_icmp.bind(target.ip, samples))
+		threads.append(thread)
+	return threads.map(func(thread: Thread) -> float: return thread.wait_to_finish())
+
+
+func _ping_icmp(ip: String, samples: int) -> float:
+	if not ip.is_valid_ip_address():
+		return -1.0
+	var command := icmp_command(ip, timeout_seconds)
+	var total := 0.0
+	var count := 0
+	for _sample in samples:
+		var output := []
+		if OS.execute(command[0], command[1], output) == -1:
+			return -1.0
+		var ms := parse_icmp_reply("\n".join(output))
+		if ms >= 0.0:
+			total += ms
+			count += 1
+	return total / count if count > 0 else -1.0
 
 
 func _sample_udp(targets: Array, samples: int) -> Array:

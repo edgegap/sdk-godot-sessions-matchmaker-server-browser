@@ -2,7 +2,7 @@ class_name EdgegapSdk
 extends RefCounted
 ## Edgegap SDK for Godot: Matchmaking and Server Browser clients and game server agents.
 ##
-## [b]Matchmaking:[/b] [EdgegapGroupAgent] (clients), [EdgegapBackfillAgent] (game servers),
+## [b]Matchmaking:[/b] [EdgegapGroupAgent] (clients), [EdgegapServerAgent] (game servers),
 ## [EdgegapMatchEnvironment], [EdgegapMatchmakingApi].[br]
 ## [b]Server Browser:[/b] [EdgegapServerBrowserClient] (clients), [EdgegapServerBrowserServer]
 ## (game servers), [EdgegapServerBrowserFilter], [EdgegapServerBrowserSort], [EdgegapServerBrowserApi].[br]

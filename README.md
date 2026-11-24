@@ -3,14 +3,14 @@
 [![CI](https://github.com/edgegap/sdk-godot-sessions-matchmaker-server-browser/actions/workflows/ci.yml/badge.svg)](https://github.com/edgegap/sdk-godot-sessions-matchmaker-server-browser/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-GDScript SDK for [Edgegap Matchmaking](https://docs.edgegap.com/learn/matchmaking/matchmaker-in-depth) and the [Server Browser](https://docs.edgegap.com/learn/server-browser). Use it in Godot game clients to find matches, browse servers and connect, and in Godot game servers to read deployment and match data, fill empty seats with backfills, and stay listed in the Server Browser.
+GDScript SDK for [Edgegap Matchmaking](https://docs.edgegap.com/learn/matchmaking/matchmaker-in-depth) and the [Server Browser](https://docs.edgegap.com/learn/server-browser). Use it in Godot game clients to find matches, browse servers and connect, and in Godot game servers to read deployment and match data, check joining players, optionally fill empty seats with backfills, and stay listed in the Server Browser.
 
 - Pure GDScript, no GDExtension and no dependencies. Works in every export, including Web.
 - Retries with jittered backoff on network failures, `429` and `5xx` responses, and honours `Retry-After`.
 - Typed events for every state change, so handlers branch on `event.code` instead of parsing messages.
 - Signals, callbacks, or `await agent.next_assignment()`, whichever fits your game loop.
 - Request and response payloads are the API's JSON as Dictionaries, with snake_case keys unchanged.
-- Real beacon latency on native exports: UDP echo with TCP fallback, on a background thread.
+- Real beacon latency on native exports: ICMP, with UDP and TCP as configurable alternatives, on a background thread.
 - Server Browser client and server agents, with heartbeats, reservation confirmations and batched seat updates.
 
 It follows the design of the [JavaScript SDK](https://github.com/edgegap/sdk-js-sessions-matchmaker-server-browser) (state, events, one cancellation model, retries) and adds what browsers can't do and the [Unity SDK](https://github.com/edgegap/edgegap-unity-matchmaking-sdk) does: [Server Browser](#server-browser) support and [beacon pings](#latency).
@@ -130,11 +130,12 @@ if not saved.is_empty():
 
 #### Latency
 
-`measure_beacons_round_trip_time` pings each beacon like the Unity and Unreal SDKs do: a UDP echo to the beacon's `udp_port`, falling back to TCP connect time on `tcp_port`. It runs on a background thread and keeps the lowest latency of the beacons in each city.
+`measure_beacons_round_trip_time` pings each beacon like the Unity and Unreal SDKs do, over ICMP by default: it's the most reliable on mobile networks. Beacons that don't answer are measured with the next protocol: a UDP echo to the beacon's `udp_port`, then TCP connect time on `tcp_port`. It runs on a background thread and keeps the lowest latency of the beacons in each city.
 
+- Godot has no ICMP socket, so ICMP runs the system `ping` command on Windows, macOS, Linux and Android. iOS, where Godot can't run commands, starts with UDP.
 - Beacons that never answer are **left out** instead of reported as `0`, which the Matchmaker would read as a perfect ping.
-- **Web exports** can't open UDP or TCP sockets, so the result is empty and one warning is logged. Keep Web clients on profiles without a `latencies` rule; they're still placed by IP.
-- Tune it with `agent.ping = EdgegapPing.new(timeout_seconds, tcp_fallback)`, or extend `EdgegapPing` and override `measure(host, beacons, requests)` to measure another way.
+- **Web exports** can't ping, so the result is empty and one warning is logged. Keep Web clients on profiles without a `latencies` rule; they're still placed by IP.
+- Choose the protocols and their order with `agent.ping = EdgegapPing.new(timeout_seconds, [EdgegapPing.Protocol.UDP, EdgegapPing.Protocol.TCP])`, or extend `EdgegapPing` and override `measure(host, beacons, requests)` to measure another way.
 
 Reload the beacon list before each matchmaking round: beacons are added and removed in real time.
 
@@ -174,38 +175,40 @@ var match_env := EdgegapMatchEnvironment.from_env()
 
 Parsing never fails, so the same build runs locally: missing variables are listed in one warning, and malformed values fall back to empty values or `0`. `deployment.is_deployment()` tells whether you're on Edgegap. Both accept a Dictionary of variables instead of the process environment, for tests.
 
+`EdgegapDeploymentEnvironment` and `EdgegapConnection` only need `addons/edgegap_sdk/core` and `edgegap_sdk.gd`: delete the `matchmaking` and `server_browser` folders to use them without Matchmaking or the Server Browser.
+
 To stop the deployment once the match is over:
 
 ```gdscript
 await deployment.self_stop(self)
 ```
 
-### Backfill
+### Server Agent and backfill
 
-`EdgegapBackfillAgent` keeps a running server full by creating backfills for empty seats. Players matched into a backfill join this server instead of starting a new one.
+`EdgegapServerAgent` tracks the players matched to a game server and, optionally, keeps it full by creating backfills for empty seats. Players matched into a backfill join this server instead of starting a new one. **Backfill is disabled until you call `add_backfills()`.**
 
 ```gdscript
-var backfill := EdgegapBackfillAgent.new(
+var server := EdgegapServerAgent.new(
     OS.get_environment("MATCHMAKER_URL"), OS.get_environment("MATCHMAKER_SERVER_TOKEN"),
     match_env.match_profile, {"assignment": deployment.to_deployment_dto()}, 4)
-add_child(backfill)
-backfill.initialize(match_env.tickets)
-backfill.add_backfills()
+add_child(server)
+server.initialize(match_env.tickets)
+server.add_backfills()  # optional
 ```
 
 | Method | Description |
 | --- | --- |
 | `initialize(tickets, on_monitor_update?, on_backfill_update?)` | Registers the players already matched to this server. |
-| `add_backfills()` | Creates backfills until assigned players plus open backfills reach `target_team_size`. |
+| `add_backfills()` | Enables backfill (`backfill_enabled`) and creates backfills until assigned players plus open backfills reach `target_team_size`. |
 | `player_connected(ticket_id)` | Marks a player as connected. Returns their ticket, or `{}` if it isn't assigned to this server: reject that connection. |
-| `abandon_player(ticket_id)` | Frees a player's seat, for example on disconnect, and creates a backfill for it. |
+| `abandon_player(ticket_id)` | Frees a player's seat, for example on disconnect. Creates a backfill for it while backfill is enabled. |
 | `next_assigned_ticket()` | Awaitable. Returns the next ticket matched into a backfill. |
 | `abandon_backfill(id, on_completed?)` | Deletes one backfill. |
-| `abandon_all_backfills(on_completed?)` | Awaitable. Deletes every backfill, including ones still being created. |
+| `abandon_all_backfills(on_completed?)` | Awaitable. Disables backfill and deletes every backfill, including ones still being created. |
 
 Players that don't call `player_connected` within `connection_grace_period_seconds` (60) are abandoned. Clients send `group.current.ticket_id` when they connect. `assignments` and `connected_at` are replaced on every change, never modified in place.
 
-**Delete every backfill before the server stops** (`await backfill.abandon_all_backfills()`), or players are sent to a dead server until it expires.
+**Delete every backfill before the server stops** (`await server.abandon_all_backfills()`), or players are sent to a dead server until it expires.
 
 ## Server Browser
 
@@ -292,7 +295,7 @@ Every observable emits `changed(observable, type, message, event)`, and `subscri
 | --- | --- |
 | `monitor` | `healthy`, `unhealthy`, `monitor_failed`, `beacons_failed`; Server Browser server: `timeout_clamped` |
 | `EdgegapGroupAgent.group` | `created`, `joined`, `resumed`, `member_updated` (`is_ready`), `updated` (`status`), `abandoned`, `removed`, `conflict`, `not_found`, `create_failed`, `join_failed`, `update_failed`, `member_update_failed`, `abandon_failed` (`reason`), `restart_skipped`, `polling`, `polling_stopped`, `polling_failed` (`reason`) |
-| `EdgegapBackfillAgent.backfills` | `created`, `assigned` (`backfill_id`, `ticket_id`), `removed`, `abandoned`, `capacity_reached`, `create_failed`, `remove_failed`, `abandon_failed`, `polling`, `polling_stopped`, `polling_failed` |
+| `EdgegapServerAgent.backfills` | `created`, `assigned` (`backfill_id`, `ticket_id`), `removed`, `abandoned`, `capacity_reached`, `create_failed`, `remove_failed`, `abandon_failed`, `polling`, `polling_stopped`, `polling_failed` |
 | `EdgegapServerBrowserClient.instances` | `list_retrieved`, `list_failed`, `next_page_retrieved`, `next_page_failed`, `last_page_reached`, `cache_cleared`, `reserved_instance`, `seats_reserved`, `reservation_failed` (`reason`), `details_retrieved`, `details_prepended`, `details_failed` |
 | `EdgegapServerBrowserServer.instance` | `discovered`, `discovery_duplicate`, `discovery_failed`, `deleted`, `delete_failed`, `heartbeat_ok`, `heartbeat_failed`, `heartbeat_stopped`, `slot_update_enqueued`, `slot_updated`, `slot_update_failed` (`reason`), `instance_update_enqueued`, `instance_updated`, `instance_update_failed`, `throttled` |
 | `EdgegapServerBrowserServer.confirmations` | `enqueued`, `duplicate`, `confirmed`, `confirm_failed` |
@@ -304,10 +307,10 @@ Failure events carry the HTTP error in `detail`.
 | JavaScript | Unity | Godot |
 | --- | --- | --- |
 | `matchmaking.GroupAgent` | `Matchmaking.GroupClient` | `EdgegapGroupAgent` |
-| `matchmaking.ServerAgent` | `Matchmaking.ServerAgent` | `EdgegapBackfillAgent` |
+| `matchmaking.ServerAgent` | `Matchmaking.ServerAgent` | `EdgegapServerAgent` |
 | `MatchEnvironment`, `DeploymentEnvironment` | `MatchEnvironmentDTO`, `DeploymentEnvironmentDTO` | `EdgegapMatchEnvironment`, `EdgegapDeploymentEnvironment` |
 | `getConnectionUrl` | — | `EdgegapConnection.get_url`, `get_address` |
-| `Ping` (stub, reports 0) | `Ping` (ICMP) | `EdgegapPing` (UDP echo, TCP fallback) |
+| `Ping` (stub, reports 0) | `Ping` (ICMP) | `EdgegapPing` (ICMP, then UDP and TCP) |
 | — | `ServerBrowser.ClientAgent`, `ServerAgent` | `EdgegapServerBrowserClient`, `EdgegapServerBrowserServer` |
 | — | `FilterCompiler`, `SortCompiler` | `EdgegapServerBrowserFilter`, `EdgegapServerBrowserSort` |
 | Promises, `for await` | Coroutines | `await`, signals |
@@ -317,6 +320,7 @@ Behaviour differences:
 
 - Unanswered beacons are left out of latencies instead of sent as `0`.
 - Results arrive as `EdgegapResult` instead of thrown errors.
+- Backfill is disabled until `add_backfills()`, and seats aren't refilled after `abandon_all_backfills()`.
 - `abandon_all_backfills()` also deletes backfills whose creation is still in flight, and is awaitable.
 - Server Browser metadata are Dictionaries: a missing or `null` key keeps its stored value, so numbers and booleans can be set back to `0` and `false`.
 - Server Browser state is replaced on every change, like the JavaScript SDK, instead of modified in place.

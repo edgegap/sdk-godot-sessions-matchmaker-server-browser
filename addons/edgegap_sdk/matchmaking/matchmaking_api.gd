@@ -2,7 +2,7 @@ class_name EdgegapMatchmakingApi
 extends EdgegapApiClient
 ## Matchmaker REST API. Every method returns an [EdgegapResult] with the parsed JSON payload.
 ##
-## Prefer [EdgegapGroupAgent] and [EdgegapBackfillAgent], which add polling, retries and state.
+## Prefer [EdgegapGroupAgent] and [EdgegapServerAgent], which add polling, retries and state.
 
 const PATH_MONITOR := "monitor"
 const PATH_BEACONS := "locations/beacons"

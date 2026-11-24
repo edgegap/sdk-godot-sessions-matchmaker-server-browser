@@ -225,7 +225,7 @@ func test_ping_udp_echo_and_tcp_fallback() -> void:
 		{"public_ip": "127.0.0.1", "udp_port": dead_udp, "tcp_port": 1, "location": {"city": "Dead City"}},
 		{"public_ip": "not-an-ip", "udp_port": 1, "tcp_port": 1, "location": null},
 	]
-	var latencies := await EdgegapPing.new(0.3).measure(self, beacons, 2)
+	var latencies := await EdgegapPing.new(0.3, [EdgegapPing.Protocol.UDP, EdgegapPing.Protocol.TCP]).measure(self, beacons, 2)
 	echoing[0] = false
 	echo.close()
 	tcp.stop()
@@ -235,3 +235,29 @@ func test_ping_udp_echo_and_tcp_fallback() -> void:
 	check_eq(latencies.size(), 2, "only answering beacons")
 	for city: String in latencies:
 		check(latencies[city] >= 0.0 and latencies[city] < 300.0, "%s latency %s" % [city, latencies[city]])
+
+
+func test_ping_icmp_by_default() -> void:
+	check_eq(EdgegapPing.new().protocols, [EdgegapPing.Protocol.ICMP, EdgegapPing.Protocol.UDP, EdgegapPing.Protocol.TCP], "ICMP first, then UDP and TCP")
+	if not EdgegapPing.icmp_supported():
+		return
+	var beacons := [
+		{"public_ip": "127.0.0.1", "udp_port": 1, "tcp_port": 1, "location": {"city": "Loopback"}},
+		{"public_ip": "192.0.2.1", "udp_port": 1, "tcp_port": 1, "location": {"city": "Test Net"}},
+	]
+	var latencies := await EdgegapPing.new(0.5, [EdgegapPing.Protocol.ICMP]).measure(self, beacons, 2)
+	check(latencies.has("Loopback"), "system ping measured loopback: %s" % latencies)
+	check(not latencies.has("Test Net"), "unanswered ICMP is left out: %s" % latencies)
+
+
+func test_parse_icmp_reply() -> void:
+	check_eq(EdgegapPing.parse_icmp_reply("Pinging 1.2.3.4 with 32 bytes of data:
+Reply from 1.2.3.4: bytes=32 time=23ms TTL=117
+"), 23.0, "Windows")
+	check_eq(EdgegapPing.parse_icmp_reply("Antwort von 1.2.3.4: Bytes=32 Zeit=7ms TTL=57"), 7.0, "Windows, German")
+	check_eq(EdgegapPing.parse_icmp_reply("Reply from 127.0.0.1: bytes=32 time<1ms TTL=128"), 1.0, "Windows, under 1 ms")
+	check_eq(EdgegapPing.parse_icmp_reply("64 bytes from 1.2.3.4: icmp_seq=1 ttl=57 time=12.4 ms"), 12.4, "Linux, Android")
+	check_eq(EdgegapPing.parse_icmp_reply("64 bytes from 1.2.3.4: icmp_seq=0 ttl=57 time=8.512 ms"), 8.512, "macOS")
+	check_eq(EdgegapPing.parse_icmp_reply("Request timed out."), -1.0, "timeout")
+	check_eq(EdgegapPing.parse_icmp_reply("Reply from 10.0.0.1: Destination host unreachable."), -1.0, "unreachable")
+	check_eq(EdgegapPing.parse_icmp_reply("1 packets transmitted, 0 received, 100% packet loss, time 0ms"), -1.0, "summary lines aren't replies")

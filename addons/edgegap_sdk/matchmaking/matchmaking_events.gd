@@ -13,7 +13,7 @@ extends RefCounted
 ## error), [code]restart_skipped[/code], [code]polling[/code] (attempt, max_attempts),
 ## [code]polling_stopped[/code], [code]polling_failed[/code] (reason: max_retries, error).
 ##
-## [b]Backfill[/b] ([code]EdgegapBackfillAgent.backfills[/code]): [code]created[/code] (backfill_id),
+## [b]Backfill[/b] ([code]EdgegapServerAgent.backfills[/code]): [code]created[/code] (backfill_id),
 ## [code]assigned[/code] (backfill_id, ticket_id), [code]removed[/code], [code]abandoned[/code],
 ## [code]capacity_reached[/code], [code]create_failed[/code], [code]remove_failed[/code],
 ## [code]abandon_failed[/code] (reason: not_found, error), [code]polling[/code],

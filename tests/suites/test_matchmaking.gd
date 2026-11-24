@@ -186,9 +186,9 @@ func test_dispose_cancels_everything() -> void:
 	check_eq(mock.count("GET", "groups/g1/members/m1"), polls, "no polling after free")
 
 
-func _backfill_agent(team_size: int, tickets: Dictionary) -> EdgegapBackfillAgent:
+func _server_agent(team_size: int, tickets: Dictionary) -> EdgegapServerAgent:
 	mock.route("GET", "monitor", {"body": {"status": "HEALTHY"}})
-	var agent := EdgegapBackfillAgent.new(mock.url(), "server-token", "casual", {"assignment": {"request_id": "abc"}}, team_size)
+	var agent := EdgegapServerAgent.new(mock.url(), "server-token", "casual", {"assignment": {"request_id": "abc"}}, team_size)
 	agent.polling_backoff_seconds = 0.03
 	agent.connection_grace_period_seconds = 5.0
 	add_child(agent)
@@ -211,7 +211,7 @@ func test_backfill_fills_seats_and_assigns() -> void:
 			return {"body": {"id": "b1", "status": "SEARCHING"}}
 		return {"body": {"id": "b1", "status": "ASSIGNED", "assigned_ticket": {"id": "t9", "group_id": "g9", "player_ip": "5.6.7.8", "attributes": {}, "team_id": "x"}}})
 
-	var agent := _backfill_agent(3, {"t1": {"id": "t1", "group_id": "g1", "player_ip": "1.1.1.1", "attributes": {}}})
+	var agent := _server_agent(3, {"t1": {"id": "t1", "group_id": "g1", "player_ip": "1.1.1.1", "attributes": {}}})
 	var codes := record(agent.backfills)
 	agent.add_backfills()
 	check(await wait_until(func() -> bool: return agent.backfills.current.size() == 2), "2 backfills for 2 empty seats")
@@ -236,10 +236,32 @@ func test_backfill_fills_seats_and_assigns() -> void:
 func test_backfill_grace_period() -> void:
 	mock.route("POST", "backfills", {"status": 201, "body": {"id": "b1", "status": "SEARCHING"}})
 	mock.route("GET", "backfills/b1", {"body": {"id": "b1", "status": "SEARCHING"}})
-	var agent := EdgegapBackfillAgent.new(mock.url(), "server-token", "casual", {}, -1)
+	var agent := EdgegapServerAgent.new(mock.url(), "server-token", "casual", {}, -1)
 	agent.connection_grace_period_seconds = 0.1
 	add_child(agent)
 	agent.initialize({"t1": {"id": "t1"}, "t2": {"id": "t2"}})
 	agent.player_connected("t1")
 	await wait_seconds(0.25)
 	check_eq(agent.assignments.keys(), ["t1"], "players that never connected lose their seat")
+
+
+func test_backfill_is_disabled_by_default() -> void:
+	mock.route("POST", "backfills", {"status": 201, "body": {"id": "b1", "status": "SEARCHING"}})
+	mock.route("GET", "backfills/b1", {"body": {"id": "b1", "status": "SEARCHING"}})
+	mock.route("DELETE", "backfills/b1", {"status": 204, "body": ""})
+	var agent := _server_agent(3, {"t1": {"id": "t1"}, "t2": {"id": "t2"}})
+	check(not agent.backfill_enabled, "disabled by default")
+	check_eq(agent.player_connected("t1").get("id"), "t1", "match tickets are tracked without backfill")
+	check(agent.abandon_player("t2"), "abandon a player")
+	await wait_seconds(0.1)
+	check_eq(mock.count("POST", "backfills"), 0, "no backfill while disabled")
+
+	agent.add_backfills()
+	check(agent.backfill_enabled, "add_backfills enables backfill")
+	check(await wait_until(func() -> bool: return mock.count("POST", "backfills") >= 1), "backfill created once enabled")
+	await agent.abandon_all_backfills()
+	check(not agent.backfill_enabled, "abandon_all_backfills disables backfill")
+	var posts: int = mock.count("POST", "backfills")
+	check(agent.abandon_player("t1"), "abandon after stopping")
+	await wait_seconds(0.1)
+	check_eq(mock.count("POST", "backfills"), posts, "seats aren't refilled after abandon_all_backfills")

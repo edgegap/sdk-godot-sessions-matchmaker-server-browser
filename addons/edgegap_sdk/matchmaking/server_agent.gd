@@ -1,18 +1,19 @@
-class_name EdgegapBackfillAgent
+class_name EdgegapServerAgent
 extends Node
-## Keeps a running game server full by creating backfills for its empty seats. Players matched into
-## a backfill join this server instead of starting a new one.
+## Tracks the players matched to a game server and, optionally, keeps the server full by creating
+## backfills for its empty seats. Players matched into a backfill join this server instead of
+## starting a new one.
 ##
 ## Add the agent to the tree on the game server, then call [method initialize] with the tickets
-## already matched to this server.
+## already matched to this server. Backfill is disabled until you call [method add_backfills].
 ## [codeblock]
 ## var deployment := EdgegapDeploymentEnvironment.from_env()
 ## var match_env := EdgegapMatchEnvironment.from_env()
-## var agent := EdgegapBackfillAgent.new(MATCHMAKER_URL, MATCHMAKER_TOKEN, match_env.match_profile,
+## var agent := EdgegapServerAgent.new(MATCHMAKER_URL, MATCHMAKER_TOKEN, match_env.match_profile,
 ##     {"assignment": deployment.to_deployment_dto()}, 4)
 ## add_child(agent)
 ## agent.initialize(match_env.tickets)
-## agent.add_backfills()
+## agent.add_backfills()  # optional: enables backfill
 ## [/codeblock]
 
 const SERVICE := "MM"
@@ -38,6 +39,14 @@ var connection_grace_period_seconds := 60.0
 var log_backfill_updates := true
 var log_polling_updates := false
 
+## True between [method add_backfills] and [method abandon_all_backfills]. While false, no backfill is
+## created, and seats freed by [method abandon_player] or expired backfills aren't refilled. Read-only.
+var backfill_enabled: bool:
+	get:
+		return _backfill_enabled
+	set(_value):
+		push_error("Edgegap | EdgegapServerAgent.backfill_enabled is read-only, call add_backfills() or abandon_all_backfills().")
+
 var monitor := EdgegapObservable.new(null, EdgegapMatchmakingEvents.MONITOR)
 ## Open backfills by ID: [code]{id, profile, tickets, status, assigned_ticket}[/code].
 var backfills := EdgegapObservable.new({}, EdgegapMatchmakingEvents.BACKFILL)
@@ -47,19 +56,20 @@ var assignments: Dictionary:
 	get:
 		return _assignments
 	set(_value):
-		push_error("Edgegap | EdgegapBackfillAgent.assignments is read-only.")
+		push_error("Edgegap | EdgegapServerAgent.assignments is read-only.")
 
 ## Unix time each assigned player connected, by ticket ID. Replaced on every change. Read-only.
 var connected_at: Dictionary:
 	get:
 		return _connected_at
 	set(_value):
-		push_error("Edgegap | EdgegapBackfillAgent.connected_at is read-only.")
+		push_error("Edgegap | EdgegapServerAgent.connected_at is read-only.")
 
 var api: EdgegapMatchmakingApi = null
 
 var _assignments: Dictionary = EdgegapObservable.freeze({})
 var _connected_at: Dictionary = EdgegapObservable.freeze({})
+var _backfill_enabled := false
 var _creating_backfills := 0
 var _lifetime := EdgegapCancelToken.new()
 var _polling: EdgegapCancelToken = null
@@ -71,7 +81,7 @@ func _init(url := "", token := "", match_profile := "", attributes: Dictionary =
 	profile = match_profile
 	backfill_attributes = attributes
 	target_team_size = team_size
-	name = "EdgegapBackfillAgent"
+	name = "EdgegapServerAgent"
 
 
 func _exit_tree() -> void:
@@ -141,7 +151,7 @@ func player_connected(ticket_id: String) -> Dictionary:
 	return ticket
 
 
-## Frees a player's seat, for example on disconnect, and creates a backfill for it.
+## Frees a player's seat, for example on disconnect. Creates a backfill for it while backfill is enabled.
 func abandon_player(ticket_id: String, expired_grace := false) -> bool:
 	if not _assignments.has(ticket_id):
 		EdgegapLogger.warn("MM | Backfill - ticket abandon failed [%s]" % ticket_id)
@@ -151,13 +161,20 @@ func abandon_player(ticket_id: String, expired_grace := false) -> bool:
 	_assignments = EdgegapObservable.freeze(remaining)
 	_disconnect(ticket_id)
 	EdgegapLogger.info("MM | Backfill - ticket abandoned%s [%s]" % [" (connection grace period expired)" if expired_grace else "", ticket_id])
-	add_backfills()
+	_fill_seats()
 	return true
 
 
 ## Creates backfills until assigned players plus open backfills reach [member target_team_size].
+## Enables backfill and creates backfills until assigned players plus open backfills reach
+## [member target_team_size]. Seats freed later are refilled until [method abandon_all_backfills].
 func add_backfills() -> void:
-	while not _lifetime.is_cancelled() and _seats_taken() < target_team_size:
+	_backfill_enabled = true
+	_fill_seats()
+
+
+func _fill_seats() -> void:
+	while _backfill_enabled and not _lifetime.is_cancelled() and _seats_taken() < target_team_size:
 		_start_new_backfill()
 
 
@@ -178,11 +195,12 @@ func abandon_backfill(backfill_id: String, on_completed := Callable()) -> void:
 	_remove_backfill(backfill_id, on_completed)
 
 
-## Stops polling and deletes every backfill, for example when the match starts or the server shuts
+## Disables backfill, stops polling and deletes every backfill, for example when the match starts or the server shuts
 ## down. Backfills still being created are deleted once created, so none is left behind. Calls
 ## [param on_completed] and returns once every backfill is deleted:
 ## [code]await agent.abandon_all_backfills()[/code].
 func abandon_all_backfills(on_completed := Callable()) -> void:
+	_backfill_enabled = false
 	if _polling != null:
 		_polling.cancel()
 	if _creating_backfills > 0:
@@ -219,7 +237,7 @@ func next_assigned_ticket() -> EdgegapResult:
 	var subscriber := func(observable: EdgegapObservable, _type: EdgegapObservable.ActionType, _message: String, event: Dictionary) -> void:
 		if event.code == "assigned":
 			latch.settle(EdgegapResult.success(_assignments.get(event.ticket_id)))
-	var on_disposed := func() -> void: latch.resolve(EdgegapResult.cancellation("BackfillAgent disposed."))
+	var on_disposed := func() -> void: latch.resolve(EdgegapResult.cancellation("ServerAgent disposed."))
 	backfills.subscribe(subscriber)
 	_lifetime.cancelled.connect(on_disposed)
 	if _lifetime.is_cancelled():
@@ -276,6 +294,8 @@ func _remove_backfill(backfill_id: String, on_completed := Callable()) -> void:
 
 
 func _start_new_backfill() -> void:
+	if not _backfill_enabled:
+		return
 	if _seats_taken() >= target_team_size:
 		backfills._error({"code": "capacity_reached"})
 		return
