@@ -1,0 +1,20 @@
+; Development project for the Edgegap SDK: tests and examples.
+; Games only need the addons/edgegap_sdk folder.
+
+config_version=5
+
+[application]
+
+config/name="Edgegap SDK for Godot"
+config/description="Tests and examples of the Edgegap SDK for Godot."
+config/features=PackedStringArray("4.3")
+run/flush_stdout_on_print=true
+
+[debug]
+
+gdscript/warnings/untyped_declaration=0
+gdscript/warnings/inferred_declaration=0
+gdscript/warnings/unsafe_property_access=0
+gdscript/warnings/unsafe_method_access=0
+gdscript/warnings/unsafe_cast=0
+gdscript/warnings/unsafe_call_argument=0
