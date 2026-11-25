@@ -1,7 +1,7 @@
 extends Node
 ## Base of test suites. Methods named test_* run in order, each with a fresh mock server.
 
-const MockServer := preload("res://tests/mock_server.gd")
+const MockServer := preload("res://mock_server.gd")
 
 var failures: Array = []
 var current_test := ""

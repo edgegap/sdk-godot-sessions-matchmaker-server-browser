@@ -37,9 +37,19 @@ It follows the design of the [JavaScript SDK](https://github.com/edgegap/sdk-js-
 
 ## Installation
 
-Copy `addons/edgegap_sdk` into your project's `addons/` folder. There is nothing to enable: every class is registered with a global `class_name` prefixed with `Edgegap`. The addon is also listed under **Project Settings > Plugins**, where enabling it is optional.
+This repository is the addon: install it as `addons/edgegap_sdk` in your project. There is nothing to enable: every class is registered with a global `class_name` prefixed with `Edgegap`. The addon is also listed under **Project Settings > Plugins**, where enabling it is optional.
 
-Examples come with the addon in `addons/edgegap_sdk/examples`. They declare no `class_name`, so they add no global classes: attach them to nodes in your scenes, copy them into your project, or delete the folder.
+**With git**, from your project's root folder:
+
+```sh
+git clone https://github.com/edgegap/sdk-godot-sessions-matchmaker-server-browser.git addons/edgegap_sdk
+```
+
+`main` is always the latest release. Add `--branch v<version>` to install a specific release, or use `git submodule add` with the same URL and path if your project is a git repository. The `tests` folder comes along but Godot ignores it (it holds a `.gdignore`), and it's left out of release zips.
+
+**Without git**, download the zip from the [latest release](https://github.com/edgegap/sdk-godot-sessions-matchmaker-server-browser/releases) and extract it into your project's root folder: it contains `addons/edgegap_sdk`.
+
+Examples come with the addon in [`addons/edgegap_sdk/examples`](examples). They declare no `class_name`, so they add no global classes: attach them to nodes in your scenes, copy them into your project, or delete the folder.
 
 The [Edgegap build tool plugin](https://github.com/edgegap/buildtool-godot-plugin) installs into `addons/edgegap`. The SDK uses its own folder, so both can be installed side by side.
 
@@ -66,7 +76,7 @@ if result.ok:
     multiplayer.multiplayer_peer = peer
 ```
 
-`profile` and `attributes` must match a profile in your Matchmaker configuration. `gameport` is the port name from your app version. Complete scripts are in [addons/edgegap_sdk/examples](addons/edgegap_sdk/examples), installed with the SDK.
+`profile` and `attributes` must match a profile in your Matchmaker configuration. `gameport` is the port name from your app version. Complete scripts are in [addons/edgegap_sdk/examples](examples), installed with the SDK.
 
 ## Matchmaking
 
@@ -338,21 +348,22 @@ When the first agent initializes, the SDK reads the version on this repository's
 - runs once per run, sends nothing but a plain GET for one public file, and stays silent when GitHub can't be reached
 - can be turned off with `EdgegapSdk.check_for_updates = false` before initializing an agent
 
-To update, replace `addons/edgegap_sdk` with the folder from the [latest release](https://github.com/edgegap/sdk-godot-sessions-matchmaker-server-browser/releases).
+To update, run `git pull` in `addons/edgegap_sdk` (or `git submodule update --remote`), or replace the folder with the one from the [latest release](https://github.com/edgegap/sdk-godot-sessions-matchmaker-server-browser/releases).
 
 ## Contributing
 
 Bug reports and pull requests are welcome on [GitHub](https://github.com/edgegap/sdk-godot-sessions-matchmaker-server-browser/issues). Planned work is in the [roadmap](ROADMAP.md).
 
-Tests run headless against a mock HTTP server, with no Edgegap account needed:
+Tests run headless against a mock HTTP server, with no Edgegap account needed. The repository root is the addon, so tests run in a separate project in `tests`. Set it up once: the setup script copies `tests/project.godot.template` to `tests/project.godot` and links the repository root into `tests/addons/edgegap_sdk` (a junction on Windows, no admin rights needed):
 
 ```sh
-godot --headless --path . --import
-godot --headless --path . -s res://tests/run_tests.gd
-godot --headless --path . -s res://tests/run_tests.gd -- --suite=server_browser --verbose
+sh tests/setup.sh                # Windows: powershell -File tests\setup.ps1
+godot --headless --path tests --import
+godot --headless --path tests -s res://run_tests.gd
+godot --headless --path tests -s res://run_tests.gd -- --suite=server_browser --verbose
 ```
 
-The runner also fails when any script in `addons/edgegap_sdk`, examples included, doesn't compile. CI runs it on Godot 4.3 and 4.7.2.
+Open `tests/project.godot` in Godot Editor to work on the SDK with its examples. The runner also fails when any script in the addon, examples included, doesn't compile. CI runs it on Godot 4.3 and 4.7.2.
 
 Guidelines:
 
@@ -363,10 +374,10 @@ Guidelines:
 
 ### Releasing
 
-Maintainers release from `main`. Change `VERSION` in [`addons/edgegap_sdk/edgegap_sdk.gd`](addons/edgegap_sdk/edgegap_sdk.gd) only in the release commit, together with the changelog: every developer running the SDK from the editor compares their version with the one on `main`, so a bump that isn't released yet would point them at a release that doesn't exist.
+Maintainers release from `main`. Change `VERSION` in [`edgegap_sdk.gd`](edgegap_sdk.gd) only in the release commit, together with the changelog: every developer running the SDK from the editor compares their version with the one on `main`, so a bump that isn't released yet would point them at a release that doesn't exist.
 
-1. Bump `VERSION`, the `version` in `addons/edgegap_sdk/plugin.cfg`, and add the release notes to `CHANGELOG.md` in one commit on `main`. A test checks that both versions match.
-2. Tag it `v<VERSION>` and publish a GitHub release with a zip of `addons/edgegap_sdk`.
+1. Bump `VERSION`, the `version` in `plugin.cfg`, and add the release notes to `CHANGELOG.md` in one commit on `main`. A test checks that both versions match.
+2. Tag it `v<VERSION>` and publish a GitHub release with the zip from `git archive --format=zip --prefix=addons/edgegap_sdk/ -o edgegap_sdk-v<VERSION>.zip v<VERSION>`. `.gitattributes` leaves tests and repository files out of it.
 
 ## License
 

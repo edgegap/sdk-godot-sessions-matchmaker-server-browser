@@ -1,4 +1,4 @@
-extends "res://tests/test_case.gd"
+extends "res://test_case.gd"
 
 const F := preload("res://addons/edgegap_sdk/server_browser/filter.gd")
 const S := preload("res://addons/edgegap_sdk/server_browser/sort.gd")

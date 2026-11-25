@@ -1,8 +1,8 @@
 extends Node
 ## Game client: lists joinable servers, reserves a seat and connects.
 
-const F := preload("res://addons/edgegap_sdk/server_browser/filter.gd")
-const S := preload("res://addons/edgegap_sdk/server_browser/sort.gd")
+const F := preload("../../server_browser/filter.gd")
+const S := preload("../../server_browser/sort.gd")
 
 @export var server_browser_url := "https://<your-server-browser>.edgegap.net"
 @export var client_token := "<server browser client token>"

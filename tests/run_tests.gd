@@ -1,8 +1,8 @@
 extends SceneTree
-## Runs every suite in res://tests/suites. Exits with 1 on a failure or a script that doesn't compile.
-##   godot --headless --path . -s res://tests/run_tests.gd [-- --suite=<name> --verbose]
+## Runs every suite in res://suites. Exits with 1 on a failure or a script that doesn't compile.
+##   godot --headless --path tests -s res://run_tests.gd [-- --suite=<name> --verbose]
 
-const SUITES_DIR := "res://tests/suites"
+const SUITES_DIR := "res://suites"
 const TEST_TIMEOUT_SECONDS := 20
 
 
@@ -77,5 +77,9 @@ func _check_scripts(dir: String) -> Array:
 			if script == null or not script.can_instantiate():
 				broken.append("%s/%s" % [dir, file])
 	for sub in DirAccess.get_directories_at(dir):
-		broken.append_array(_check_scripts("%s/%s" % [dir, sub]))
+		var path := "%s/%s" % [dir, sub]
+		# Skip what Godot skips: this test project (linked back in through addons/edgegap_sdk) and hidden folders.
+		if sub.begins_with(".") or FileAccess.file_exists(path + "/.gdignore") or FileAccess.file_exists(path + "/project.godot"):
+			continue
+		broken.append_array(_check_scripts(path))
 	return broken

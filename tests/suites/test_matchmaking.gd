@@ -1,4 +1,4 @@
-extends "res://tests/test_case.gd"
+extends "res://test_case.gd"
 
 const ASSIGNMENT := {
 	"fqdn": "abc.pr.edgegap.net",

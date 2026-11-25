@@ -2,8 +2,8 @@ extends Node
 ## Game client: lists free-for-all servers with at least 2 joinable seats, preferring nearby cities,
 ## then servers with the most joinable seats.
 
-const F := preload("res://addons/edgegap_sdk/server_browser/filter.gd")  # EdgegapServerBrowserFilter
-const S := preload("res://addons/edgegap_sdk/server_browser/sort.gd")  # EdgegapServerBrowserSort
+const F := preload("../../server_browser/filter.gd")  # EdgegapServerBrowserFilter
+const S := preload("../../server_browser/sort.gd")  # EdgegapServerBrowserSort
 
 @export var server_browser_url := "https://<your-server-browser>.edgegap.net"
 @export var client_token := "<server browser client token>"

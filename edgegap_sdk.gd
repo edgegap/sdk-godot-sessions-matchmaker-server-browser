@@ -10,7 +10,7 @@ extends RefCounted
 ## [EdgegapObservable], [EdgegapResult], [EdgegapHttp], [EdgegapLogger].
 
 ## Version of this SDK, following semantic versioning. Bumped only by release commits.
-const VERSION := "0.1.2"
+const VERSION := "0.2.0"
 
 const REPOSITORY_URL := "https://github.com/edgegap/sdk-godot-sessions-matchmaker-server-browser"
 
@@ -18,7 +18,7 @@ const REPOSITORY_URL := "https://github.com/edgegap/sdk-godot-sessions-matchmake
 ## game runs from the Godot editor, never in exported games, so players never contact GitHub.
 static var check_for_updates := true
 ## Where the latest version is read from: this file on the repository's main branch.
-static var update_url := "https://raw.githubusercontent.com/edgegap/sdk-godot-sessions-matchmaker-server-browser/main/addons/edgegap_sdk/edgegap_sdk.gd"
+static var update_url := "https://raw.githubusercontent.com/edgegap/sdk-godot-sessions-matchmaker-server-browser/main/edgegap_sdk.gd"
 
 static var _update_checked := false
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 (2026-11-25)
+
+- The repository root is now the addon, like the Edgegap build tool plugin. Install or update it with git from your project's root folder: `git clone https://github.com/edgegap/sdk-godot-sessions-matchmaker-server-browser.git addons/edgegap_sdk`, then `git pull`. Git submodules work too. Release zips still contain `addons/edgegap_sdk`.
+- Tests moved into a separate project in `tests`, which Godot ignores in games (`tests/.gdignore`). Set it up with `tests/setup.sh` or `tests/setup.ps1`, see README, Contributing.
+- Server Browser examples preload the filter and sort builders with relative paths, so they work from any install folder.
+- The update check reads `edgegap_sdk.gd` from the repository root. SDK 0.1.x reads the old path, which no longer exists, so it won't report updates: update to 0.2.0 manually.
+
 ## 0.1.2 (2026-11-25)
 
 - `EdgegapDeploymentEnvironment` no longer warns about the private beacon variables (`ARBITRIUM_BEACON_ENABLED`, `ARBITRIUM_HOST_BEACON_*`) on deployments without private beacons, where Edgegap doesn't set them. They're required only when `ARBITRIUM_BEACON_ENABLED` is `true`. New `missing_variables()` and `BEACON_VARIABLES`.
