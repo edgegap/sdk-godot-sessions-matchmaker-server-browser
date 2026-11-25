@@ -261,3 +261,18 @@ Reply from 1.2.3.4: bytes=32 time=23ms TTL=117
 	check_eq(EdgegapPing.parse_icmp_reply("Request timed out."), -1.0, "timeout")
 	check_eq(EdgegapPing.parse_icmp_reply("Reply from 10.0.0.1: Destination host unreachable."), -1.0, "unreachable")
 	check_eq(EdgegapPing.parse_icmp_reply("1 packets transmitted, 0 received, 100% packet loss, time 0ms"), -1.0, "summary lines aren't replies")
+
+
+func test_beacon_variables_optional_unless_enabled() -> void:
+	var all := {}
+	for key: String in EdgegapDeploymentEnvironment.VARIABLES:
+		all[key] = "1"
+	var without_beacons := all.duplicate()
+	for key: String in EdgegapDeploymentEnvironment.BEACON_VARIABLES + ["ARBITRIUM_BEACON_ENABLED"]:
+		without_beacons.erase(key)
+	check_eq(EdgegapDeploymentEnvironment.missing_variables(without_beacons), [], "beacon variables optional without private beacons")
+	var enabled := without_beacons.duplicate()
+	enabled["ARBITRIUM_BEACON_ENABLED"] = "true"
+	check_eq(EdgegapDeploymentEnvironment.missing_variables(enabled), EdgegapDeploymentEnvironment.BEACON_VARIABLES, "required with private beacons")
+	without_beacons.erase("ARBITRIUM_REQUEST_ID")
+	check_eq(EdgegapDeploymentEnvironment.missing_variables(without_beacons), ["ARBITRIUM_REQUEST_ID"], "other variables still reported")

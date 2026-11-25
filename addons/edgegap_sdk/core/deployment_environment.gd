@@ -18,6 +18,11 @@ const VARIABLES := [
 	"ARBITRIUM_HOST_BEACON_PORT_TCP_EXTERNAL", "ARBITRIUM_DEPLOYMENT_LOCATION", "ARBITRIUM_PORTS_MAPPING",
 ]
 
+## Set by Edgegap only when private beacons are enabled.
+const BEACON_VARIABLES := [
+	"ARBITRIUM_HOST_BEACON_PUBLIC_IP", "ARBITRIUM_HOST_BEACON_PORT_UDP_EXTERNAL", "ARBITRIUM_HOST_BEACON_PORT_TCP_EXTERNAL",
+]
+
 const _UINT_MAX := 0xffffffff
 
 var request_id := ""
@@ -40,6 +45,16 @@ var location: Dictionary = {}
 var port_mapping: Dictionary = {}
 ## [code]<request_id>.pr.edgegap.net[/code], empty outside a deployment.
 var fqdn := ""
+
+
+## Returns the [constant VARIABLES] missing from [param vars]. Edgegap sets the private beacon
+## variables only when private beacons are enabled, so they're optional otherwise.
+static func missing_variables(vars: Dictionary) -> Array:
+	var beacon_enabled := parse_bool("ARBITRIUM_BEACON_ENABLED", vars)
+	return VARIABLES.filter(func(key: String) -> bool:
+		if key == "ARBITRIUM_BEACON_ENABLED" or (key in BEACON_VARIABLES and not beacon_enabled):
+			return false
+		return not vars.has(key))
 
 
 ## Parses the deployment variables from [param env], or from the process environment when
@@ -68,7 +83,7 @@ static func from_env(env: Variant = null) -> EdgegapDeploymentEnvironment:
 	var ports: Variant = mapping.get("ports") if mapping is Dictionary else null
 	d.port_mapping = ports if ports is Dictionary else {}
 
-	var missing := VARIABLES.filter(func(key: String) -> bool: return not vars.has(key))
+	var missing := missing_variables(vars)
 	if not missing.is_empty():
 		EdgegapLogger.warn(
 			"Env | Missing variables %s. This is expected when running outside an Edgegap deployment." % ", ".join(missing)

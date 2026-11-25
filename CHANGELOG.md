@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 (2026-11-25)
+
+- `EdgegapDeploymentEnvironment` no longer warns about the private beacon variables (`ARBITRIUM_BEACON_ENABLED`, `ARBITRIUM_HOST_BEACON_*`) on deployments without private beacons, where Edgegap doesn't set them. They're required only when `ARBITRIUM_BEACON_ENABLED` is `true`. New `missing_variables()` and `BEACON_VARIABLES`.
+
 ## 0.1.1 (2026-11-25)
 
 - Matchmaking: `EdgegapGroupAgent.save_group` now saves whether the player owns the group (`is_owner`), and `resume_matchmaking` restores it. Before, a group owner resumed after a restart was treated as a member, so `stop_matchmaking` couldn't delete the group and reported "abandon failed (match found)".

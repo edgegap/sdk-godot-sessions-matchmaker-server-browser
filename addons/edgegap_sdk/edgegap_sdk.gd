@@ -10,7 +10,7 @@ extends RefCounted
 ## [EdgegapObservable], [EdgegapResult], [EdgegapHttp], [EdgegapLogger].
 
 ## Version of this SDK, following semantic versioning. Bumped only by release commits.
-const VERSION := "0.1.1"
+const VERSION := "0.1.2"
 
 const REPOSITORY_URL := "https://github.com/edgegap/sdk-godot-sessions-matchmaker-server-browser"
 
