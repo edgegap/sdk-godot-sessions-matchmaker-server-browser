@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 (2026-11-25)
+
+- Matchmaking: `EdgegapGroupAgent.save_group` now saves whether the player owns the group (`is_owner`), and `resume_matchmaking` restores it. Before, a group owner resumed after a restart was treated as a member, so `stop_matchmaking` couldn't delete the group and reported "abandon failed (match found)".
+
 ## 0.1.0 (2026-11-24)
 
 First release.

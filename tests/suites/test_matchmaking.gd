@@ -170,6 +170,43 @@ func test_save_and_resume_group() -> void:
 	check(not FileAccess.file_exists(path), "saving no group deletes the file")
 
 
+func test_resumed_owner_still_deletes_group() -> void:
+	_route_matchmaking(1000)
+	mock.route("DELETE", "groups/g1/members/m1", {"status": 409, "body": ""})
+	var path := "user://edgegap_test_owner.json"
+	var agent := _group_agent()
+	agent.create_group({"profile": "casual", "attributes": {}, "is_ready": true})
+	check(await wait_until(func() -> bool: return agent.group.current != null), "created")
+	check(agent.save_group(path), "saved")
+	agent.dispose()
+	agent.queue_free()
+
+	var saved := EdgegapGroupAgent.load_group(path)
+	check_eq(saved.get("is_owner"), true, "ownership saved")
+	var resumed := _group_agent()
+	resumed.resume_matchmaking(saved)
+	check(await wait_until(func() -> bool: return resumed.group.current != null), "resumed")
+	check(resumed.is_owner, "ownership restored")
+	check(not resumed.group.current.has("is_owner"), "is_owner kept out of the group")
+	resumed.stop_matchmaking()
+	check(await wait_until(func() -> bool: return resumed.group.current == null), "stopped")
+	check_eq(mock.count("DELETE", "groups/g1"), 1, "resumed owner deletes the group")
+	check_eq(mock.count("DELETE", "groups/g1/members/m1"), 0, "doesn't leave as a member")
+	resumed.save_group(path)
+
+
+func test_resumed_group_without_owner_flag_is_member() -> void:
+	_route_matchmaking(1000)
+	mock.route("DELETE", "groups/g1/members/m1", {"status": 204, "body": ""})
+	var agent := _group_agent()
+	agent.resume_matchmaking(_member("SEARCHING"))
+	check(await wait_until(func() -> bool: return agent.group.current != null), "resumed")
+	check(not agent.is_owner, "member by default")
+	agent.stop_matchmaking()
+	check(await wait_until(func() -> bool: return agent.group.current == null), "left")
+	check_eq(mock.count("DELETE", "groups/g1/members/m1"), 1, "member leaves")
+
+
 func test_dispose_cancels_everything() -> void:
 	_route_matchmaking(1000)
 	var agent := _group_agent()
