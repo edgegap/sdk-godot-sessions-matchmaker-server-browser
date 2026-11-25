@@ -161,12 +161,17 @@ func next_assignment() -> EdgegapResult:
 
 
 ## Resumes polling a group saved earlier, for example with [method save_group] before a restart.
+## The group's owner is restored from the [code]is_owner[/code] key [method save_group] writes, so
+## [method stop_matchmaking] still deletes the group; without it, the player resumes as a member.
 func resume_matchmaking(saved_group: Dictionary, abandon := false) -> void:
 	if group.current != null and not abandon:
 		group._error({"code": "conflict"})
 		return
 	var resumed := saved_group.duplicate(true)
+	var was_owner: bool = resumed.get("is_owner", false) == true
+	resumed.erase("is_owner")
 	stop_matchmaking(func() -> void:
+		_owner = was_owner
 		group._update(resumed, {"code": "resumed"})
 		_poll(_session, false)
 	)
@@ -275,8 +280,9 @@ func stop_matchmaking(on_completed := Callable()) -> void:
 	complete.call()
 
 
-## Saves the current group to [param path], to [method resume_matchmaking] after a restart.
-## Deletes the file when there's no group. Returns false when the file can't be written.
+## Saves the current group to [param path], with [code]is_owner[/code] set when this player owns it,
+## to [method resume_matchmaking] after a restart. Deletes the file when there's no group. Returns
+## false when the file can't be written.
 func save_group(path := "user://edgegap_group.json") -> bool:
 	if group.current == null:
 		if FileAccess.file_exists(path):
@@ -286,7 +292,9 @@ func save_group(path := "user://edgegap_group.json") -> bool:
 	if file == null:
 		EdgegapLogger.warn("MM | Couldn't save group to %s (%s)" % [path, error_string(FileAccess.get_open_error())])
 		return false
-	file.store_string(JSON.stringify(group.current))
+	var saved: Dictionary = group.current.duplicate(true)
+	saved["is_owner"] = _owner
+	file.store_string(JSON.stringify(saved))
 	return true
 
 
