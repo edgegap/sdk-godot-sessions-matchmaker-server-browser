@@ -1,4 +1,7 @@
 # Godot
+# Test project made by tests/setup.sh or tests/setup.ps1, see README, Development
+tests/addons/
+tests/project.godot
 .godot/
 *.translation
 export_presets.cfg

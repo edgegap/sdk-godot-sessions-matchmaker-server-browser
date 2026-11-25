@@ -29,8 +29,11 @@ jobs:
           mv "Godot_v${{ matrix.godot }}-stable_linux.x86_64" godot
           chmod +x godot
 
+      - name: Set up test project
+        run: sh tests/setup.sh
+
       - name: Import project
-        run: ./godot --headless --path . --import || true
+        run: ./godot --headless --path tests --import || true
 
       - name: Run tests
-        run: ./godot --headless --path . -s res://tests/run_tests.gd
+        run: ./godot --headless --path tests -s res://run_tests.gd

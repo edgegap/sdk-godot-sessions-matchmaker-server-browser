@@ -1,4 +1,4 @@
-extends "res://tests/test_case.gd"
+extends "res://test_case.gd"
 
 
 func test_cancel_token_cancels_children() -> void:

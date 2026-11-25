@@ -1,5 +1,7 @@
-; Development project for the Edgegap SDK: tests and examples.
-; Games only need the addons/edgegap_sdk folder.
+; Template of the test project. Run tests/setup.sh (or tests/setup.ps1 on Windows) to copy it to
+; tests/project.godot and link the repository root, which is the addon, into tests/addons/edgegap_sdk.
+; It isn't committed as project.godot, so Godot doesn't warn about a nested project when the
+; repository is cloned into a game's addons folder. tests/.gdignore keeps Godot out of this folder.
 
 config_version=5
 
