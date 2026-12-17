@@ -17,6 +17,7 @@ It follows the design of the [JavaScript SDK](https://github.com/edgegap/sdk-js-
 
 ## Contents
 
+- [Set up with the API](#set-up-with-the-api)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Quick start](#quick-start)
@@ -29,10 +30,54 @@ It follows the design of the [JavaScript SDK](https://github.com/edgegap/sdk-js-
 - [Contributing](#contributing)
 - [License](#license)
 
+## Set up with the API
+
+Create and start the Matchmaker and the Server Browser the examples talk to with [Edgegap API v3](https://docs.edgegap.com/), then paste the printed URL and token into the example's `matchmaker_url` / `matchmaker_token` (or the Server Browser equivalents). Get an API token from the Edgegap dashboard (**Account > API tokens**) and keep it in your environment, never in the project.
+
+```powershell
+$env:EDGEGAP_API_TOKEN = "token <your API token>"
+./scripts/edgegap-setup.ps1 -Name my-game -App my-game-server -AppVersion 20261217-0900
+```
+
+```bash
+export EDGEGAP_API_TOKEN="token <your API token>"   # needs curl and jq
+./scripts/edgegap-setup.sh --name my-game --app my-game-server --app-version 20261217-0900
+```
+
+The script creates a free Matchmaker (`scripts/configs/matchmaker.json`: profile `casual`, two players, beacon latency rule, 30 s ticket expiration, expansion at 20 s) and a free Server Browser (`scripts/configs/server-browser.json`: indices `policy_name` and `name`), reuses them when the name already exists, starts them, and prints the URLs and tokens. Use `--only matchmaker` / `--only server-browser` for one of them, and `--delete` to stop and remove both. Free instances stop after 3 hours: run the script again to start them. Edit the JSON files to change profiles, rules or indices, then delete and re-run (or `PATCH` the instance).
+
+Which token goes where:
+
+| Product | Printed fields | Use as |
+|---|---|---|
+| Matchmaker | `token` | `EdgegapGroupAgent` token in game clients; `MATCHMAKER_SERVER_TOKEN` on the game server |
+| Server Browser | `client_token`, `server_token` | `EdgegapServerBrowserClient` token (`client_token`); `SB_SERVER_TOKEN` on the game server (`server_token`) |
+
+The same calls with `curl` (`$EDGEGAP_API_TOKEN` as above, `jq` for parsing):
+
+```bash
+API=https://api.edgegap.com/v3/managed-services
+AUTH="Authorization: $EDGEGAP_API_TOKEN"
+
+# 1. create (free tier: "tier": "free", "location": null; current service_version values: GET $API/<product>/templates)
+curl -X POST "$API/matchmaking/instances" -H "$AUTH" -H "Content-Type: application/json" -d '{
+  "name": "my-game", "description": "Godot SDK examples", "tier": "free", "location": null,
+  "service_version": "3.3.3", "config": '"$(cat scripts/configs/matchmaker.json)"' }'
+curl -X POST "$API/server-browser/instances" -H "$AUTH" -H "Content-Type: application/json" -d '{
+  "name": "my-game", "description": "Godot SDK examples", "tier": "free", "location": null,
+  "service_version": "1.3.1", "config": '"$(cat scripts/configs/server-browser.json)"' }'
+
+# 2. start, then read URL + token(s)
+curl -X POST "$API/matchmaking/instances/$ID/start" -H "$AUTH"
+curl "$API/matchmaking/instances/$ID/access" -H "$AUTH"
+```
+
+Replace `__EDGEGAP_APP__` and `__EDGEGAP_APP_VERSION__` in `matchmaker.json` with your Edgegap application and version first (the script does it from `--app` / `--app-version`). Prefer the dashboard? Create the same two services under **Matchmaking** and **Server Browser** and copy their URL and token from the service page.
+
 ## Requirements
 
 - **Godot:** 4.3 or later. Tested on 4.7.2.
-- **Edgegap:** a [Matchmaker](https://docs.edgegap.com/learn/matchmaking/matchmaker-in-depth) or [Server Browser](https://docs.edgegap.com/learn/server-browser) with its URL and tokens.
+- **Edgegap:** a [Matchmaker](https://docs.edgegap.com/learn/matchmaking/matchmaker-in-depth) or [Server Browser](https://docs.edgegap.com/learn/server-browser) with its URL and tokens ([create them with the API](#set-up-with-the-api)).
 - **Web exports:** an app version whose game port uses `WS` with TLS upgrade enabled, and the page origin in the Matchmaker's `allowed_cors_origins`.
 
 ## Installation
